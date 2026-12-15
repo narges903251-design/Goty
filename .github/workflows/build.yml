@@ -1,1 +1,28 @@
 
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Unzip and download voice
+        run: |
+          unzip -o goya.zip
+          cd goya
+          mkdir -p app/libs app/src/main/assets/tts
+          curl -fL --retry 3 -o app/libs/sherpa-onnx.aar https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/android/aar/sherpa-onnx-1.12.21.aar
+          pip install -q huggingface_hub
+          python -c "from huggingface_hub import snapshot_download as d; d('csukuangfj/vits-piper-fa_IR-amir-medium', local_dir='app/src/main/assets/tts', allow_patterns=['*.onnx','tokens.txt','espeak-ng-data/**','MODEL_CARD'])"
+      - run: gradle -p goya :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goya-apk
+          path: goya/app/build/outputs/apk/debug/app-debug.apk
